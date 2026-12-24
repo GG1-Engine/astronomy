@@ -6,9 +6,9 @@
 
   <div class="d-flex align-items-baseline gap-3 mb-4">
     <h1 class="h3 mb-0"><i class="bi bi-planet text-warning"></i> Solar System</h1>
-    {% if location.get('place_name') %}
-    <span class="text-muted small">from {{ location.place_name }}</span>
-    {% elif not location.get('latitude') %}
+    {% if location %}
+    <span class="text-muted small">from {{ location.name }}</span>
+    {% else %}
     <span class="text-muted small">— <a href="#" data-bs-toggle="modal" data-bs-target="#locationModal">set your location</a> for altitude data</span>
     {% endif %}
   </div>

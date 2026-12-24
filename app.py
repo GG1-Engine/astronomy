@@ -158,7 +158,9 @@ def fmt_ra(ra_str):
     parts = ra_str.split(':')
     if len(parts) != 3:
         return ra_str
-    h, m, s = int(parts[0]), int(parts[1]), round(float(parts[2]))
+    # Round the total so 59.7s carries into the minutes instead of showing 60s
+    total = round(int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2]))
+    h, m, s = total // 3600 % 24, total // 60 % 60, total % 60
     return f"{h:02d}h{m:02d}m{s:02d}s"
 
 def fmt_dec(dec_str):
@@ -170,7 +172,8 @@ def fmt_dec(dec_str):
     parts = clean.split(':')
     if len(parts) != 3:
         return dec_str
-    d, m, s = int(parts[0]), int(parts[1]), round(float(parts[2]))
+    total = round(int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2]))
+    d, m, s = total // 3600, total // 60 % 60, total % 60
     return f"{sign}{d:02d}\u00b0{m:02d}'{s:02d}\""
 
 @app.template_filter("format_num")
@@ -185,7 +188,9 @@ def urlencode_filter(s):
     from urllib.parse import quote
     return quote(str(s))
 
-CURRENT_MONTH = datetime.datetime.now().strftime("%b")  # e.g. "Apr"
+def current_month():
+    """Month abbreviation, e.g. 'Apr'. Read per call so a long-running server stays current."""
+    return MONTH_NAMES[datetime.datetime.now().month - 1]
 
 # ── Object type to icon mapping ───────────────────────────────────────────────
 TYPE_ICONS = {
@@ -201,6 +206,7 @@ TYPE_ICONS = {
     "SNR":     ("nebula",       "supernova remnant"),
     "Neb":     ("nebula",       "nebula"),
     "RNe":     ("nebula",       "reflection nebula"),
+    "RfN":     ("nebula",       "reflection nebula"),
     "EmN":     ("nebula",       "emission nebula"),
     "HII":     ("nebula",       "HII region"),
     "Ast":     ("open-cluster", "asterism"),
@@ -221,6 +227,20 @@ DIFFICULTY_LABELS = {
 
 MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun",
                "Jul","Aug","Sep","Oct","Nov","Dec"]
+
+def months_in_range(text):
+    """Expand a best_months range: 'Nov–Jan' → ['Nov', 'Dec', 'Jan']."""
+    names = [n for n in re.findall(r"[A-Z][a-z]{2}", text or "") if n in MONTH_NAMES]
+    if len(names) != 2:
+        return names
+    start, end = (MONTH_NAMES.index(n) for n in names)
+    return [MONTH_NAMES[(start + i) % 12] for i in range((end - start) % 12 + 1)]
+
+def ranges_containing(month):
+    """All best_months values (2–3 month ranges) that include the given month."""
+    ranges = [f"{MONTH_NAMES[i]}–{MONTH_NAMES[(i + span) % 12]}"
+              for i in range(12) for span in (1, 2)]
+    return [r for r in ranges if month in months_in_range(r)]
 
 CONSTELLATION_NAMES = {
     "And": "Andromeda",     "Ant": "Antlia",         "Aps": "Apus",
@@ -254,6 +274,12 @@ CONSTELLATION_NAMES = {
     "UMi": "Ursa Minor",    "Vel": "Vela",            "Vir": "Virgo",
     "Vol": "Volans",        "Vul": "Vulpecula",
 }
+
+_CONST_BY_LOWER = {abbr.lower(): abbr for abbr in CONSTELLATION_NAMES}
+
+def canonical_constellation(const):
+    """Return the catalog spelling of an abbreviation, e.g. 'uma' → 'UMa'."""
+    return _CONST_BY_LOWER.get(const.strip().lower(), const)
 
 # ── DB helpers ────────────────────────────────────────────────────────────────
 
@@ -314,8 +340,8 @@ def enrich(obj):
         obj["thumb_sm_url"] = None
 
     # Best months highlight
-    best = obj.get("best_months") or ""
-    obj["in_season"] = CURRENT_MONTH in best
+    obj["best_month_list"] = months_in_range(obj.get("best_months"))
+    obj["in_season"] = current_month() in obj["best_month_list"]
 
     # Distance formatted
     dist = obj.get("distance_ly")
@@ -379,7 +405,7 @@ def inject_globals():
     settings = load_settings()
     loc = settings.get("location")
     return {
-        "current_month": CURRENT_MONTH,
+        "current_month": current_month(),
         "app_name": "Deep Sky Observatory",
         "user_location": loc,   # None or {lat, lon, name}
     }
@@ -395,24 +421,25 @@ def index():
     # Stats
     stats = {}
     for key, where in [
-        ("total",    "1"),
+        ("total",    "object_type IS NULL OR object_type NOT IN ('Dup','NonEx')"),
         ("messier",  "messier_number IS NOT NULL"),
         ("galaxies", "object_type = 'G'"),
         ("clusters", "object_type IN ('GCl','OCl')"),
-        ("nebulae",  "object_type IN ('PN','SNR','Neb','RNe','EmN','HII')"),
+        ("nebulae",  "object_type IN ('PN','SNR','Neb','RNe','RfN','EmN','HII')"),
         ("easy",     "difficulty <= 2 AND magnitude_v IS NOT NULL"),
     ]:
         cur.execute(f"SELECT COUNT(*) FROM objects WHERE {where}")
         stats[key] = cur.fetchone()[0]
 
     # Tonight's picks — objects in season, bright
-    cur.execute("""
+    season = ranges_containing(current_month())
+    cur.execute(f"""
         SELECT * FROM objects
-        WHERE best_months LIKE ? AND magnitude_v IS NOT NULL
+        WHERE best_months IN ({",".join("?" * len(season))}) AND magnitude_v IS NOT NULL
           AND difficulty <= 3
         ORDER BY magnitude_v
         LIMIT 8
-    """, (f"%{CURRENT_MONTH}%",))
+    """, season)
     tonight = [enrich(row_to_dict(r)) for r in cur.fetchall()]
 
     # Messier showpieces for hero strip
@@ -434,11 +461,11 @@ def index():
 def search():
     q        = request.args.get("q", "").strip()
     otype    = request.args.get("type", "")
-    const    = request.args.get("const", "")
+    const    = canonical_constellation(request.args.get("const", ""))
     diff_max = request.args.get("diff", "")
     mag_max  = request.args.get("mag", "")
     sort     = request.args.get("sort", "magnitude_v")
-    page     = max(1, int(request.args.get("page", 1)))
+    page     = max(1, request.args.get("page", 1, type=int))
     per_page = 24
 
     conditions = []
@@ -454,7 +481,7 @@ def search():
             "galaxy":   ["G", "GPair", "GGroup", "GClstr"],
             "globular": ["GCl"],
             "open":     ["OCl", "OC+N", "Cl+N", "Ast"],
-            "nebula":   ["Neb", "RNe", "EmN", "HII", "SNR"],
+            "nebula":   ["Neb", "RNe", "RfN", "EmN", "HII", "SNR"],
             "planetary":["PN"],
         }
         if otype in type_map:
@@ -464,19 +491,19 @@ def search():
 
     if const:
         conditions.append("constellation = ?")
-        params.append(const.title())
+        params.append(const)
 
     if diff_max:
         try:
-            conditions.append("difficulty <= ?")
             params.append(int(diff_max))
+            conditions.append("difficulty <= ?")
         except ValueError:
             pass
 
     if mag_max:
         try:
-            conditions.append("(magnitude_v <= ? OR magnitude_v IS NULL)")
             params.append(float(mag_max))
+            conditions.append("(magnitude_v <= ? OR magnitude_v IS NULL)")
         except ValueError:
             pass
 
@@ -492,6 +519,7 @@ def search():
     cur.execute(f"SELECT COUNT(*) FROM objects {where_clause}", params)
     total = cur.fetchone()[0]
     pages = math.ceil(total / per_page)
+    page = min(page, max(pages, 1))
     offset = (page - 1) * per_page
 
     cur.execute(f"""
@@ -612,7 +640,7 @@ def browse(category=None):
         subtitle = f"{len(items)} objects"
 
     elif category == "nebulae":
-        cur.execute("""SELECT * FROM objects WHERE object_type IN ('Neb','RNe','EmN','HII','SNR','OC+N','Cl+N')
+        cur.execute("""SELECT * FROM objects WHERE object_type IN ('Neb','RNe','RfN','EmN','HII','SNR','OC+N','Cl+N')
                        AND magnitude_v IS NOT NULL ORDER BY magnitude_v""")
         items = [enrich(row_to_dict(r)) for r in cur.fetchall()]
         title = "Nebulae"
@@ -626,16 +654,17 @@ def browse(category=None):
         subtitle = f"{len(items)} planetary nebulae"
 
     elif category == "tonight":
-        cur.execute("""
+        season = ranges_containing(current_month())
+        cur.execute(f"""
             SELECT * FROM objects
-            WHERE best_months LIKE ? AND magnitude_v IS NOT NULL
+            WHERE best_months IN ({",".join("?" * len(season))}) AND magnitude_v IS NOT NULL
               AND difficulty <= 4
             ORDER BY magnitude_v
             LIMIT 100
-        """, (f"%{CURRENT_MONTH}%",))
+        """, season)
         items = [enrich(row_to_dict(r)) for r in cur.fetchall()]
-        title = f"Tonight's Sky — {CURRENT_MONTH}"
-        subtitle = f"Best objects visible in {CURRENT_MONTH} (mag ≤ browsing limit)"
+        title = f"Tonight's Sky — {current_month()}"
+        subtitle = f"Best objects visible in {current_month()} (mag ≤ browsing limit)"
 
     elif category == "easy":
         cur.execute("""SELECT * FROM objects WHERE difficulty <= 2
@@ -675,7 +704,7 @@ def browse(category=None):
 
 @app.route("/constellation/<const>")
 def constellation(const):
-    const = const.title()
+    const = canonical_constellation(const)
     conn  = db()
     cur   = conn.cursor()
     cur.execute("""SELECT * FROM objects WHERE constellation = ?
@@ -731,7 +760,7 @@ def autocomplete():
 
     for r in cur.fetchall():
         label = r["designation"]
-        if r["messier_number"]:
+        if r["messier_number"] and not label.startswith("M "):
             label = f"M{r['messier_number']} / {label}"
         if r["common_name"]:
             label += f" — {r['common_name']}"
@@ -925,9 +954,9 @@ def api_altaz():
 
 @app.route("/solar-system")
 def solar_system_page():
-    loc     = load_settings()
-    lat     = loc.get("latitude")
-    lon     = loc.get("longitude")
+    loc     = load_settings().get("location") or {}
+    lat     = loc.get("lat")
+    lon     = loc.get("lon")
     planets = ss.get_all_planets(lat, lon)
     moon    = ss.get_moon_phase()
     sun     = ss.get_sun_data(lat, lon)
