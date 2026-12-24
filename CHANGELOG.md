@@ -24,6 +24,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - Constellation filter dropdown in search now shows full names while preserving abbreviation values for DB queries
 - Browse by constellation cards show full constellation name instead of 3-letter code
+- Home page object total no longer counts duplicate and nonexistent catalog entries
+
+### Fixed
+Rebuild the database (`python3 build_db.py`) to pick up the items marked †.
+- Solar System page now uses the saved observer location
+- Constellation pages and search filter work for UMa, UMi, CMa, CMi, CVn, CrA, CrB, LMi, PsA, and TrA
+- "Tonight" lists and month badges include the middle (peak) month of each range; January-peaking objects now span Dec–Feb †
+- M40 and M45 (Pleiades) are included in the catalog †
+- Ceres appears on the Solar System page
+- All seven comets use current JPL orbital elements in the format PyEphem expects; positions, distances, and magnitudes were previously wrong
+- The current month is read on each request, so "Tonight" stays correct on a server left running across a month change
+- Reflection nebulae (`RfN`) are included in nebula lists and labelled correctly †
+- Invalid or out-of-range search parameters no longer cause a server error
+- RA/Dec formatting carries rounded seconds instead of showing `60s`
 
 ---
 

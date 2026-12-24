@@ -147,6 +147,7 @@ TYPE_LABELS = {
     "SNR":  "Supernova Remnant",
     "Neb":  "Nebula",
     "RNe":  "Reflection Nebula",
+    "RfN":  "Reflection Nebula",
     "EmN":  "Emission Nebula",
     "HII":  "HII Region",
     "Ast":  "Asterism",
@@ -216,8 +217,8 @@ def best_months(ra_str):
                        "Jul","Aug","Sep","Oct","Nov","Dec"]
         # RA 0h peaks ~Sep 22 (month index 8.7)
         peak = (ra_h / 2.0 + 8.7) % 12
-        start = int(peak - 1) % 12
-        end   = int(peak + 1) % 12
+        start = (int(peak) - 1) % 12
+        end   = (int(peak) + 1) % 12
         return f"{month_names[start]}–{month_names[end]}"
     except Exception:
         return None
@@ -283,8 +284,13 @@ def distance_ly(pax_mas, redshift_val):
         return round(mpc * 3.26156e6, 0)
     return None
 
+# Messier objects with no NGC/IC number, keyed by their OpenNGC addendum name
+MESSIER_ONLY = {"M040": 40, "Mel022": 45}
+
 def parse_name(name):
     """Returns (catalog, number) from e.g. 'NGC0224' → ('NGC', 224)"""
+    if name.strip() in MESSIER_ONLY:
+        return "M", MESSIER_ONLY[name.strip()]
     m = re.match(r'^(NGC|IC)0*(\d+)([A-Z]?)$', name.strip())
     if m:
         return m.group(1), int(m.group(2))
@@ -294,7 +300,7 @@ def parse_name(name):
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS objects (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
-    catalog             TEXT NOT NULL,      -- 'NGC' or 'IC'
+    catalog             TEXT NOT NULL,      -- 'NGC', 'IC', or 'M' (M40, M45)
     catalog_number      INTEGER,
     designation         TEXT UNIQUE,        -- 'NGC 224', 'IC 1805', etc.
     messier_number      INTEGER,            -- NULL if not a Messier object
@@ -419,7 +425,7 @@ CREATE VIEW IF NOT EXISTS nebulae AS
            major_axis_arcmin AS size_arcmin,
            best_months, min_aperture_mm AS min_ap_mm
     FROM objects
-    WHERE object_type IN ('PN','SNR','Neb','RNe','EmN','HII','EmObj','Cl+N','OC+N')
+    WHERE object_type IN ('PN','SNR','Neb','RNe','RfN','EmN','HII','EmObj','Cl+N','OC+N')
     ORDER BY magnitude_v;
 
 -- Seasonal planning view (objects by best viewing month)
@@ -577,7 +583,7 @@ def main():
     print(f"\n{'='*50}")
     print(f"  DATABASE SUMMARY")
     print(f"{'='*50}")
-    n_total  = count()
+    n_total  = count("object_type IS NULL OR object_type NOT IN ('Dup','NonEx')")
     n_ngc    = count("catalog='NGC'")
     n_ic     = count("catalog='IC'")
     n_m      = count("messier_number IS NOT NULL")

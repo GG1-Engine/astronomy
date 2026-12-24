@@ -248,14 +248,13 @@ DWARF_PLANETS = {
 
 # ── Comets ───────────────────────────────────────────────────────────────────
 # Curated list of notable/currently-observable comets.
-# Orbital elements in PyEphem XEphem format:
-#   name,e,inc,LAN,AP,e,q,Epoch,M  (for elliptical)
-#   or use ephem.readdb() with standard MPC format strings.
 #
-# Format per entry: human metadata + "xephem" string for PyEphem.
-# XEphem DB string columns: name, type, epoch, inc, LAN, e, q, Tp
-# type "e" = elliptical comet: epoch,i,Om,om,e,q,Tp
-# We use the simpler ephem.readdb() parabolic/elliptical comet format.
+# Each "xephem" string is an XEphem elliptical orbit for ephem.readdb():
+#   name,e,i,Ω,ω,a,n,e,M,epoch,equinox,g<abs mag>,<slope k>
+#
+# Elements are heliocentric osculating values from JPL Horizons for 2027-01-01
+# (magnitudes: g = M1, k = K1/2.5). Planetary pulls aren't modelled, so positions
+# drift over time; refresh them from Horizons every few years.
 
 COMETS = {
     "1P/Halley": {
@@ -264,14 +263,12 @@ COMETS = {
             "75–76 years. Last perihelion 1986; next expected ~2061."
         ),
         "observer_notes": (
-            "Currently magnitude ~28 — far too faint to observe. The Eta Aquariids (May) "
+            "Currently around magnitude 25 — far too faint to observe. The Eta Aquariids (May) "
             "and Orionids (October) meteor showers come from its debris trail."
         ),
         "period_years": 75.3,
         "next_perihelion": "2061-07-28",
-        # XEphem elliptical comet format (13 fields):
-        # name,e,Tp,inc,LAN,AP,e,q,Tp,equinox,g,k,s
-        "xephem": "1P/Halley,e,19860209.6812,162.2629,58.8201,111.3329,0.9673,0.5872,19860209.6812,2000,-2.0,4.0,0",
+        "xephem": "1P/Halley,e,162.201440,59.186136,112.087582,17.8598899,0.0130582779,0.968042449,195.0713885,1/1.0/2027,2000,g5.5,3.2",
     },
     "2P/Encke": {
         "description": (
@@ -283,7 +280,7 @@ COMETS = {
             "Binoculars or a small telescope needed at most apparitions."
         ),
         "period_years": 3.3,
-        "xephem": "2P/Encke,e,20231023.2800,11.7806,334.5680,186.5398,0.8482,0.3356,20231023.2800,2000,4.0,4.0,0",
+        "xephem": "2P/Encke,e,11.347822,334.019485,187.289032,2.2177682,0.2984213171,0.847332642,347.9954053,1/1.0/2027,2000,g16,1.8",
     },
     "9P/Tempel 1": {
         "description": (
@@ -295,7 +292,7 @@ COMETS = {
             "Famous for the Deep Impact ejecta cloud observed worldwide."
         ),
         "period_years": 5.5,
-        "xephem": "9P/Tempel 1,e,20050704.9,10.4740,68.9321,178.8580,0.5051,1.5028,20050704.9,2000,5.5,4.0,0",
+        "xephem": "9P/Tempel 1,e,10.459065,66.678712,184.660650,3.3060427,0.1639613133,0.464349694,293.2509419,1/1.0/2027,2000,g12.9,3.6",
     },
     "17P/Holmes": {
         "description": (
@@ -307,7 +304,7 @@ COMETS = {
             "to naked-eye visibility in Perseus — one of the most dramatic cometary events in decades."
         ),
         "period_years": 6.9,
-        "xephem": "17P/Holmes,e,20071124.9,19.1126,326.8550,24.3540,0.4324,2.2054,20071124.9,2000,5.0,4.0,0",
+        "xephem": "17P/Holmes,e,19.004002,326.592717,24.550472,3.6438270,0.1416992164,0.426010567,303.9214622,1/1.0/2027,2000,g9.4,5.9",
     },
     "67P/Churyumov-Gerasimenko": {
         "description": (
@@ -316,10 +313,10 @@ COMETS = {
         ),
         "observer_notes": (
             "Reaches magnitude 6–8 near perihelion — binoculars show it as a fuzzy star. "
-            "Last perihelion November 2021; next ~May 2028."
+            "Last perihelion November 2021; next ~April 2028."
         ),
         "period_years": 6.4,
-        "xephem": "67P/Churyumov-Gerasimenko,e,20211102.4,7.0405,50.1350,12.8007,0.6401,1.2102,20211102.4,2000,6.0,4.0,0",
+        "xephem": "67P/Churyumov-Gerasimenko,e,3.865841,36.282243,22.241627,3.4589820,0.1532080638,0.649427606,288.8215736,1/1.0/2027,2000,g12.9,3",
     },
     "C/1995 O1 (Hale-Bopp)": {
         "description": (
@@ -327,11 +324,11 @@ COMETS = {
             "for a record 18 months in 1996–1997. Its twin dust and ion tails were spectacular."
         ),
         "observer_notes": (
-            "Currently far beyond Saturn's orbit and magnitude ~30+. Won't return for "
+            "Currently far beyond Neptune's orbit, around magnitude 20. Won't return for "
             "roughly 2,500 years. The 1997 apparition remains a benchmark for comet brightness."
         ),
         "period_years": 2520,
-        "xephem": "C/1995 O1 (Hale-Bopp),e,19970401.1,89.4298,282.4707,130.5887,0.9951,0.9142,19970401.1,2000,-1.0,4.0,0",
+        "xephem": "C/1995 O1 (Hale-Bopp),e,89.718521,281.840185,130.754685,181.4822160,0.0004031373,0.994882192,4.3820870,1/1.0/2027,2000,g4.8,1.6",
     },
     "C/2020 F3 (NEOWISE)": {
         "description": (
@@ -344,7 +341,7 @@ COMETS = {
             "for approximately 6,800 years."
         ),
         "period_years": 6800,
-        "xephem": "C/2020 F3 (NEOWISE),e,20200703.7,128.9378,61.0113,37.2780,0.9992,0.2946,20200703.7,2000,2.5,4.0,0",
+        "xephem": "C/2020 F3 (NEOWISE),e,128.925679,60.970113,37.201571,409.0924232,0.0001191165,0.999287955,0.2823510,1/1.0/2027,2000,g12.1,4.9",
     },
 }
 
@@ -703,6 +700,14 @@ NOTABLE_ASTEROIDS = {
 
 # ── ephem planet name map ─────────────────────────────────────────────────────
 
+# Ceres isn't built into PyEphem, so supply its orbit (JPL SBDB, epoch 2026-06-09).
+# Fields: name,type,i,Ω,ω,a,n,e,M,epoch,equinox,H,G
+# Accuracy degrades slowly away from the epoch; refresh every few years.
+_CERES_XEPHEM = (
+    "Ceres,e,10.588028,80.248627,73.294215,2.7655526,0.21430445,"
+    "0.07969230,274.419346,6/9.0/2026,2000,H3.34,0.12"
+)
+
 EPHEM_BODIES = {
     "Mercury": ephem.Mercury,
     "Venus":   ephem.Venus,
@@ -712,6 +717,7 @@ EPHEM_BODIES = {
     "Uranus":  ephem.Uranus,
     "Neptune": ephem.Neptune,
     "Pluto":   ephem.Pluto,
+    "Ceres":   lambda: ephem.readdb(_CERES_XEPHEM),
 }
 
 # ── Calculation functions ─────────────────────────────────────────────────────
@@ -730,7 +736,7 @@ def _make_observer(lat=None, lon=None, dt=None):
 
 def get_planet_position(name, lat=None, lon=None, dt=None):
     """
-    Return a dict of current data for a planet or Pluto.
+    Return a dict of current data for a planet or dwarf planet.
     All angles in degrees. Returns None if name not found.
     """
     if name not in EPHEM_BODIES:

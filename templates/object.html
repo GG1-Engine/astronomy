@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}
-  {% if obj.messier_number %}M{{ obj.messier_number }} / {% endif %}{{ obj.designation }}
+  {% if obj.messier_number and not obj.designation.startswith('M ') %}M{{ obj.messier_number }} / {% endif %}{{ obj.designation }}
   {% if obj.common_name %} — {{ obj.common_name }}{% endif %}
   · Deep Sky Observatory
 {% endblock %}
@@ -21,7 +21,7 @@
         <li class="breadcrumb-item"><a href="{{ url_for('browse', category='open-clusters') }}" class="text-muted">Open Clusters</a></li>
         {% elif obj.object_type == 'PN' %}
         <li class="breadcrumb-item"><a href="{{ url_for('browse', category='planetary') }}" class="text-muted">Planetary Nebulae</a></li>
-        {% elif obj.object_type in ['Neb','RNe','EmN','HII','SNR'] %}
+        {% elif obj.object_type in ['Neb','RNe','RfN','EmN','HII','SNR'] %}
         <li class="breadcrumb-item"><a href="{{ url_for('browse', category='nebulae') }}" class="text-muted">Nebulae</a></li>
         {% endif %}
         <li class="breadcrumb-item active">{{ obj.designation }}</li>
@@ -283,7 +283,7 @@
             <div class="d-flex flex-wrap gap-1">
               {% set month_names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] %}
               {% for m in month_names %}
-              <span class="badge month-badge {% if m in obj.best_months %}bg-warning text-dark{% else %}bg-secondary bg-opacity-25 text-muted{% endif %}">
+              <span class="badge month-badge {% if m in obj.best_month_list %}bg-warning text-dark{% else %}bg-secondary bg-opacity-25 text-muted{% endif %}">
                 {{ m }}
               </span>
               {% endfor %}
